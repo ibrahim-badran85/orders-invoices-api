@@ -13,14 +13,20 @@ A small REST API for the paperwork behind a services business: customers, orders
 - Paying an invoice settles the order. Voiding an invoice cancels it.
 - Validation errors come back as 422 with field messages. Broken business rules come back as 409 with a stable `error` code, not a stack trace.
 
-```
-        POST /orders            POST /orders/{id}/place        POST /invoices/{id}/pay
-draft ──────────────► draft ──────────────────────► pending ────────────────────► paid
-  │                       │                             │
-  │ cancel                │ cancel                      │ cancel (refused while an invoice is open)
-  ▼                       ▼                             ▼
-cancelled ◄────────────────────────────────────────── cancelled ◄── POST /invoices/{id}/void
-```
+| Order state | Action | Next state |
+| --- | --- | --- |
+| `draft` | `POST /orders/{id}/place` | `pending` |
+| `draft` | `POST /orders/{id}/cancel` | `cancelled` |
+| `pending` | `POST /orders/{id}/cancel` | `cancelled`, refused while its invoice is still open |
+| `pending` | `POST /invoices/{id}/pay` on its invoice | `paid` |
+| `pending` | `POST /invoices/{id}/void` on its invoice | `cancelled` |
+
+| Invoice state | Action | Next state |
+| --- | --- | --- |
+| `issued` | `POST /invoices/{id}/pay` | `paid` |
+| `issued` | `POST /invoices/{id}/void` | `void` |
+
+Anything not in these tables is rejected with `409 invalid_status_transition`.
 
 ## Stack
 
