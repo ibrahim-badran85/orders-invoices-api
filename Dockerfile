@@ -1,3 +1,14 @@
+# ---- dashboard ---------------------------------------------------------------
+FROM node:22-alpine AS frontend
+
+WORKDIR /app/frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
 # ---- dependencies -----------------------------------------------------------
 FROM composer:2 AS vendor
 
@@ -26,6 +37,7 @@ RUN apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
 WORKDIR /app
 
 COPY --from=vendor /app /app
+COPY --from=frontend /app/public /app/public
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 COPY docker/seed-if-empty.php /usr/local/bin/seed-if-empty.php
 

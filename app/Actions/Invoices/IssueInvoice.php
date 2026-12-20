@@ -6,6 +6,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\OrderStatus;
 use App\Exceptions\InvalidStatusTransition;
 use App\Exceptions\OrderAlreadyInvoiced;
+use App\Jobs\SendInvoiceIssued;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Services\NumberGenerator;
@@ -38,7 +39,7 @@ final class IssueInvoice
 
             $issuedAt = now();
 
-            return Invoice::create([
+            $invoice = Invoice::create([
                 'number' => $this->numbers->next('invoice', 'INV'),
                 'order_id' => $order->id,
                 'customer_id' => $order->customer_id,
@@ -50,6 +51,12 @@ final class IssueInvoice
                 'issued_at' => $issuedAt,
                 'due_at' => $issuedAt->copy()->addDays(self::PAYMENT_TERM_DAYS),
             ]);
+
+            // Handed to the delivery worker only after the invoice row is committed,
+            // so the worker can never see an event for an invoice that does not exist.
+            SendInvoiceIssued::dispatch($invoice)->afterCommit();
+
+            return $invoice;
         });
     }
 }
